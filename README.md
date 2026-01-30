@@ -15,6 +15,16 @@
 
 ---
 
+## デモ
+以下のURLより、実際の動作を確認できるデモページをご覧いただけます。
+
+[https://monou-jp.github.io/consentdock/](https://monou-jp.github.io/consentdock/)
+
+
+ローカルで確認する場合は、`docs/index.html` をブラウザで開いてください。
+
+---
+
 ## 特徴
 
 - <script src="/consentdock.js" defer></script> のみで動作
