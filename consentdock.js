@@ -41,6 +41,26 @@
         position: 'bottom', // 'bottom' | 'center'
         detailsUrl: '',     // optional (opens in new tab)
         theme: 'auto',      // 'auto' | 'light' | 'dark'
+        colors: {
+            light: {
+                bg: 'rgba(255,255,255,.98)',
+                text: 'rgba(15,15,18,.92)',
+                primaryBg: 'rgba(30,100,240,.95)',
+                primaryText: '#fff',
+                ghostBorder: 'rgba(0,0,0,.2)',
+                ghostText: 'rgba(15,15,18,.92)',
+                linkText: 'rgba(15,15,18,.92)'
+            },
+            dark: {
+                bg: 'rgba(20,20,22,.96)',
+                text: 'rgba(255,255,255,.92)',
+                primaryBg: 'rgba(30,100,240,.95)',
+                primaryText: '#fff',
+                ghostBorder: 'rgba(255,255,255,.25)',
+                ghostText: 'rgba(255,255,255,.92)',
+                linkText: 'rgba(255,255,255,.92)'
+            }
+        },
         cspNonce: '',       // optional: nonce for <style> to satisfy strict CSP
 
         // Google Consent Mode v2
@@ -99,6 +119,24 @@
 
         // merge nested objects
         cfg.texts = mergeTexts(DEFAULTS.texts, cfg.texts);
+        if (cfg.colors && typeof cfg.colors === 'object') {
+            var colors = {};
+            extend(colors, DEFAULTS.colors);
+            if (cfg.colors.light) {
+                colors.light = {};
+                extend(colors.light, DEFAULTS.colors.light);
+                extend(colors.light, cfg.colors.light);
+            }
+            if (cfg.colors.dark) {
+                colors.dark = {};
+                extend(colors.dark, DEFAULTS.colors.dark);
+                extend(colors.dark, cfg.colors.dark);
+            }
+            cfg.colors = colors;
+        } else {
+            cfg.colors = DEFAULTS.colors;
+        }
+
         if (cfg.consentMode && typeof cfg.consentMode === 'object') {
             var cm = {};
             extend(cm, DEFAULTS.consentMode);
@@ -209,8 +247,9 @@
             '#' + ROOT_ID + ' .cd-btn{appearance:none;border:1px solid transparent;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1;cursor:pointer;text-align:center;}' +
             '#' + ROOT_ID + ' .cd-btn:focus{outline:2px solid rgba(100,150,250,.9);outline-offset:2px;}' +
             '#' + ROOT_ID + ' .cd-primary{background:rgba(30,100,240,.95);color:#fff;}' +
-            '#' + ROOT_ID + ' .cd-ghost{background:transparent;border-color:rgba(0,0,0,.2);}' +
-            '#' + ROOT_ID + ' .cd-link{background:transparent;border-color:transparent;text-decoration:underline;}' +
+            '#' + ROOT_ID + ' .cd-ghost{background:transparent;border:1px solid rgba(0,0,0,.2);color:inherit;transition:background-color .2s,color .2s,border-color .2s;}' +
+            '#' + ROOT_ID + ' .cd-ghost:hover{background:rgba(0,0,0,.05);}' +
+            '#' + ROOT_ID + ' .cd-link{background:transparent;border-color:transparent;text-decoration:underline;color:inherit;}' +
             '#' + ROOT_ID + ' .cd-center{top:0;bottom:0;display:flex;align-items:center;justify-content:center;}' +
             '#' + ROOT_ID + ' .cd-center .cd-wrap{max-width:720px;width:calc(100% - 24px);}' +
             '@media (max-width:420px){' +
@@ -239,18 +278,28 @@
 
     function applyTheme(barEl) {
         var t = computeAutoTheme();
-        if (t === 'dark') {
-            barEl.style.background = 'rgba(20,20,22,.96)';
-            barEl.style.color = 'rgba(255,255,255,.92)';
+        var c = (t === 'dark') ? CONFIG.colors.dark : CONFIG.colors.light;
 
-            var ghosts = barEl.querySelectorAll('.cd-ghost');
-            for (var i = 0; i < ghosts.length; i++) ghosts[i].style.borderColor = 'rgba(255,255,255,.25)';
+        barEl.style.background = c.bg;
+        barEl.style.color = c.text;
 
-            var links = barEl.querySelectorAll('.cd-link');
-            for (var j = 0; j < links.length; j++) links[j].style.color = 'rgba(255,255,255,.92)';
-        } else {
-            barEl.style.background = 'rgba(255,255,255,.98)';
-            barEl.style.color = 'rgba(15,15,18,.92)';
+        var primaries = barEl.querySelectorAll('.cd-primary');
+        for (var k = 0; k < primaries.length; k++) {
+            primaries[k].style.background = c.primaryBg;
+            primaries[k].style.color = c.primaryText;
+        }
+
+        var ghosts = barEl.querySelectorAll('.cd-ghost');
+        for (var i = 0; i < ghosts.length; i++) {
+            ghosts[i].style.borderColor = c.ghostBorder;
+            ghosts[i].style.color = c.ghostText;
+            ghosts[i].onmouseenter = function () { this.style.background = (t === 'dark' ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.05)'); };
+            ghosts[i].onmouseleave = function () { this.style.background = 'transparent'; };
+        }
+
+        var links = barEl.querySelectorAll('.cd-link');
+        for (var j = 0; j < links.length; j++) {
+            links[j].style.color = c.linkText;
         }
     }
 
