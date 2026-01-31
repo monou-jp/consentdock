@@ -11,204 +11,79 @@
   <title>ConsentDock - 超軽量 Cookie / Privacy 同意ウィジェット（デモ）</title>
   <meta name="description" content="ConsentDock は <script> 1行で導入できる超軽量 Cookie / Privacy 同意ウィジェット。初心者向けに導入手順・よくあるトラブル・デモ操作をまとめた紹介ページ。" />
 
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
   <style>
     :root {
       --bg: #0b0d12;
-      --panel: rgba(255,255,255,.06);
-      --panel2: rgba(255,255,255,.04);
       --text: rgba(255,255,255,.92);
       --muted: rgba(255,255,255,.70);
-      --border: rgba(255,255,255,.14);
       --link: #7dd3fc;
-      --codebg: rgba(255,255,255,.08);
-      --ok: #34d399;
-      --warn: #fbbf24;
-      --bad: #fb7185;
     }
-    @media (prefers-color-scheme: light) {
-      :root {
-        --bg: #ffffff;
-        --panel: rgba(0,0,0,.04);
-        --panel2: rgba(0,0,0,.03);
-        --text: rgba(12,12,16,.92);
-        --muted: rgba(12,12,16,.68);
-        --border: rgba(0,0,0,.12);
-        --link: #0369a1;
-        --codebg: rgba(0,0,0,.05);
-      }
+    [data-bs-theme="light"] {
+      --bg: #f8f9fa;
+      --text: #212529;
+      --muted: #6c757d;
+      --link: #0d6efd;
     }
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
+
     body {
-      margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans JP", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
-      background: var(--bg);
+      background-color: var(--bg);
       color: var(--text);
-      line-height: 1.7;
     }
-    a { color: var(--link); text-decoration: none; }
-    a:hover { text-decoration: underline; }
 
-    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
     header {
-      padding: 44px 0 22px;
-      border-bottom: 1px solid var(--border);
-      background: radial-gradient(1200px 520px at 20% 0%, rgba(56,189,248,.18), transparent 55%),
-      radial-gradient(900px 460px at 85% 0%, rgba(52,211,153,.14), transparent 55%);
+      padding: 80px 0;
+      border-bottom: 1px solid rgba(255,255,255,.1);
+      background: radial-gradient(1200px 520px at 20% 0%, rgba(56,189,248,.15), transparent 55%),
+      radial-gradient(900px 460px at 85% 0%, rgba(52,211,153,.1), transparent 55%);
     }
-    .hero {
-      display: grid;
-      grid-template-columns: 1.2fr .8fr;
-      gap: 18px;
-      align-items: center;
-    }
-    @media (max-width: 940px) { .hero { grid-template-columns: 1fr; } }
-
-    h1 { margin: 0 0 10px; font-size: 36px; letter-spacing: .2px; }
-    .lead { margin: 0; color: var(--muted); font-size: 16px; }
-    .badges { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px; }
-    .badge {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 6px 10px; border: 1px solid var(--border);
-      border-radius: 999px; background: var(--panel);
-      font-size: 13px; color: var(--muted);
+    [data-bs-theme="light"] header {
+      border-bottom-color: rgba(0,0,0,.05);
+      background: radial-gradient(1200px 520px at 20% 0%, rgba(56,189,248,.08), transparent 55%),
+      radial-gradient(900px 460px at 85% 0%, rgba(52,211,153,.05), transparent 55%);
     }
 
-    .top-actions {
-      display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end;
-    }
-    @media (max-width: 940px) { .top-actions { justify-content: flex-start; } }
-
-    .btn {
-      appearance: none; border: 1px solid var(--border);
-      background: rgba(255,255,255,.06);
-      color: var(--text);
-      padding: 10px 12px;
-      border-radius: 12px;
-      cursor: pointer;
-      font-size: 14px;
-      display: inline-flex; align-items: center; gap: 8px;
-    }
-    @media (prefers-color-scheme: light) { .btn { background: rgba(0,0,0,.03); } }
-    .btn.primary { border-color: rgba(56,189,248,.55); }
-    .btn.success { border-color: rgba(52,211,153,.55); }
-    .btn.warn { border-color: rgba(251,191,36,.55); }
-    .btn:hover { filter: brightness(1.05); }
-
-    nav.toc {
+    .toc-sticky {
       position: sticky;
-      top: 12px;
-      align-self: start;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      background: var(--panel);
-      padding: 14px;
+      top: 1rem;
     }
-    .toc h2 { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
-    .toc a { display: block; padding: 8px 10px; border-radius: 10px; color: var(--muted); }
-    .toc a:hover { background: var(--panel2); color: var(--text); text-decoration: none; }
-
-    main { padding: 18px 0 46px; }
-    .layout {
-      display: grid;
-      grid-template-columns: 1fr 320px;
-      gap: 16px;
-    }
-    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } nav.toc { position: static; } }
-
-    .card {
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      background: var(--panel);
-      padding: 18px;
-    }
-    .card + .card { margin-top: 16px; }
-
-    h2 { margin: 0 0 10px; font-size: 18px; }
-    h3 { margin: 18px 0 8px; font-size: 15px; }
-    p { margin: 10px 0; color: var(--muted); }
 
     code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
     pre {
-      background: var(--codebg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
+      background: rgba(0,0,0,.05);
+      border: 1px solid rgba(0,0,0,.1);
+      border-radius: 8px;
       padding: 12px;
       overflow: auto;
-      margin: 10px 0;
-      color: var(--text);
       font-size: 13px;
     }
+    [data-bs-theme="dark"] pre {
+      background: rgba(255,255,255,.05);
+      border-color: rgba(255,255,255,.1);
+    }
 
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      margin-top: 10px;
-    }
-    @media (max-width: 900px) { .steps { grid-template-columns: 1fr; } }
-    .step {
-      border: 1px solid var(--border);
-      background: var(--panel2);
-      border-radius: 14px;
-      padding: 14px;
-    }
-    .step .n {
-      width: 28px; height: 28px; border-radius: 999px;
+    .step-number {
+      width: 32px; height: 32px; border-radius: 50%;
       display: inline-flex; align-items: center; justify-content: center;
-      border: 1px solid var(--border);
-      margin-bottom: 8px;
-      font-weight: 700;
-      color: var(--muted);
+      background: rgba(56,189,248,.2);
+      color: #7dd3fc;
+      font-weight: bold;
+      margin-bottom: 1rem;
     }
-    .step strong { display: block; margin-bottom: 4px; }
-    .step p { margin: 6px 0 0; }
-
-    .note {
-      border-left: 3px solid rgba(251,191,36,.95);
-      padding: 10px 12px;
-      background: rgba(251,191,36,.08);
-      border-radius: 10px;
-      color: var(--muted);
-      margin: 10px 0;
-      font-size: 13px;
+    [data-bs-theme="light"] .step-number {
+      background: rgba(3,105,161,.1);
+      color: #0369a1;
     }
-    .ok { border-left-color: rgba(52,211,153,.95); background: rgba(52,211,153,.08); }
-    .bad { border-left-color: rgba(251,113,133,.95); background: rgba(251,113,133,.08); }
 
-    .kv {
-      display: grid;
-      grid-template-columns: 140px 1fr;
-      gap: 8px 10px;
-      font-size: 13px;
-      margin-top: 10px;
+    .kv-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.5rem;
+      border-bottom: 1px solid rgba(128,128,128,.1);
     }
-    .kv div { padding: 6px 8px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,.03); }
-    .kv .k { color: var(--muted); }
-    @media (prefers-color-scheme: light) { .kv div { background: rgba(0,0,0,.02); } }
-
-    .row { display: flex; gap: 10px; flex-wrap: wrap; }
-
-    .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    @media (max-width: 900px) { .cols2 { grid-template-columns: 1fr; } }
-
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 22px 0 40px;
-      color: var(--muted);
-      font-size: 13px;
-    }
-    .small { font-size: 13px; color: var(--muted); }
-    .pill {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 6px 10px; border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--panel2);
-      font-size: 13px;
-      color: var(--muted);
-      margin-right: 8px;
-      margin-bottom: 8px;
-    }
+    .kv-row:last-child { border-bottom: none; }
+    .kv-key { color: var(--muted); font-size: 0.9rem; }
+    .kv-val { font-family: monospace; font-size: 0.9rem; }
   </style>
 
   <!-- ============================================================
@@ -278,143 +153,164 @@
   -->
 </head>
 
-<body>
+<body data-bs-theme="dark">
 <header>
-  <div class="wrap hero">
-    <div>
-      <h1>ConsentDock</h1>
-      <p class="lead">
-        既存サイトに <code>&lt;script&gt;</code> 1行で導入できる、超軽量 Cookie / Privacy 同意ウィジェット。<br/>
-        <strong>初心者でも迷わない</strong>ように「導入手順・デモ・よくあるトラブル」を1ページにまとめています。
-      </p>
-      <div class="badges">
-        <span class="badge">Vanilla JS / 1ファイル</span>
-        <span class="badge">依存なし</span>
-        <span class="badge">サーバー不要</span>
-        <span class="badge">Consent Mode v2</span>
-        <span class="badge">BSD-3-Clause</span>
+  <div class="container">
+    <div class="row align-items-center">
+      <div class="col-lg-7">
+        <h1 class="display-5 fw-bold mb-3">ConsentDock</h1>
+        <p class="lead mb-4 text-secondary">
+          既存サイトに <code>&lt;script&gt;</code> 1行で導入できる、超軽量 Cookie / Privacy 同意ウィジェット。<br/>
+          <strong>初心者でも迷わない</strong>ように「導入手順・デモ・よくあるトラブル」を1ページにまとめています。
+        </p>
+        <div class="d-flex flex-wrap gap-2 mb-4">
+          <span class="badge rounded-pill border border-secondary text-secondary fw-normal">Vanilla JS / 1ファイル</span>
+          <span class="badge rounded-pill border border-secondary text-secondary fw-normal">依存なし</span>
+          <span class="badge rounded-pill border border-secondary text-secondary fw-normal">サーバー不要</span>
+          <span class="badge rounded-pill border border-secondary text-secondary fw-normal">Consent Mode v2</span>
+          <span class="badge rounded-pill border border-secondary text-secondary fw-normal">BSD-3-Clause</span>
+        </div>
       </div>
-    </div>
 
-    <div class="top-actions">
-      <a class="btn" href="https://github.com/monou-jp/consentdock" target="_blank" rel="noopener">GitHub</a>
-      <a class="btn primary" href="#demo">デモを見る</a>
-      <a class="btn success" href="#install">導入手順</a>
-      <a class="btn warn" href="#csp">CSPで動かない場合</a>
-      <a class="btn" href="https://monou.jp" target="_blank" rel="noopener">制作・開発依頼（門王）</a>
+      <div class="col-lg-5 text-lg-end">
+        <div class="d-grid d-md-flex flex-wrap gap-2 justify-content-lg-end">
+          <a class="btn btn-outline-secondary" href="https://github.com/monou-jp/consentdock" target="_blank" rel="noopener">GitHub</a>
+          <a class="btn btn-primary" href="#demo">デモを見る</a>
+          <a class="btn btn-success" href="#install">導入手順</a>
+          <a class="btn btn-warning" href="#csp">CSPで動かない場合</a>
+        </div>
+      </div>
     </div>
   </div>
 </header>
 
-<main class="wrap">
-  <div class="layout">
+<main class="container my-5">
+  <div class="row">
     <!-- Main column -->
-    <div>
+    <div class="col-lg-8">
       <!-- Beginner overview -->
-      <section class="card" id="install">
-        <h2>まずはこれだけ（3ステップ導入）</h2>
-        <p>
-          ConsentDock は「サイトに後付けできる」ことを最重視しています。<br/>
-          最小構成なら、<strong>1行の script 追加</strong>で動作します。
-        </p>
+      <section class="card mb-4" id="install">
+        <div class="card-body">
+          <h2 class="h4 card-title mb-3">まずはこれだけ（3ステップ導入）</h2>
+          <p class="text-secondary">
+            ConsentDock は「サイトに後付けできる」ことを最重視しています。<br/>
+            最小構成なら、<strong>1行の script 追加</strong>で動作します。
+          </p>
 
-        <div class="steps">
-          <div class="step">
-            <div class="n">1</div>
-            <strong>consentdock.js を配置</strong>
-            <p>ご利用のサーバに <code>consentdock.js</code> を置きます。</p>
+          <div class="row g-3 my-2">
+            <div class="col-md-4">
+              <div class="h-100 p-3 border rounded-3 bg-body-tertiary">
+                <div class="step-number">1</div>
+                <h3 class="h6 fw-bold">consentdock.js を配置</h3>
+                <p class="small text-secondary mb-0">ご利用のサーバに <code>consentdock.js</code> を置きます。</p>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="h-100 p-3 border rounded-3 bg-body-tertiary">
+                <div class="step-number">2</div>
+                <h3 class="h6 fw-bold">head に script を追加</h3>
+                <p class="small text-secondary mb-0">できるだけ <code>&lt;head&gt;</code> に置くと事故が減ります（GAより先に）。</p>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="h-100 p-3 border rounded-3 bg-body-tertiary">
+                <div class="step-number">3</div>
+                <h3 class="h6 fw-bold">必要なら設定を上書き</h3>
+                <p class="small text-secondary mb-0"><code>window.CONSENTDOCK_CONFIG</code> を追加して文言や表示位置を変更できます。</p>
+              </div>
+            </div>
           </div>
-          <div class="step">
-            <div class="n">2</div>
-            <strong>head に script を追加</strong>
-            <p>できるだけ <code>&lt;head&gt;</code> に置くと事故が減ります（GAより先に）。</p>
-          </div>
-          <div class="step">
-            <div class="n">3</div>
-            <strong>必要なら設定を上書き</strong>
-            <p><code>window.CONSENTDOCK_CONFIG</code> を追加して文言や表示位置を変更できます。</p>
-          </div>
-        </div>
 
-        <h3>最小（コピペ）</h3>
-        <pre>&lt;script src="/consentdock.js" defer&gt;&lt;/script&gt;</pre>
+          <h3 class="h6 mt-4">最小（コピペ）</h3>
+          <pre><code>&lt;script src="/consentdock.js" defer&gt;&lt;/script&gt;</code></pre>
 
-        <div class="note ok">
-          <strong>ポイント:</strong> 「同意/拒否」の状態は <code>localStorage</code> に保存されるため、リロードしても再表示されません。
-          再表示したい場合は後述の <a href="#demo">デモ操作</a>（reset/open）を参照してください。
+          <div class="alert alert-success border-0 bg-success bg-opacity-10 text-success mt-3">
+            <h4 class="h6 alert-heading fw-bold">ポイント</h4>
+            <p class="mb-0 small">「同意/拒否」の状態は <code>localStorage</code> に保存されるため、リロードしても再表示されません。
+            再表示したい場合は後述の <a href="#demo" class="alert-link text-decoration-underline">デモ操作</a>（reset/open）を参照してください。</p>
+          </div>
         </div>
       </section>
 
       <!-- Demo section -->
-      <section class="card" id="demo">
-        <h2>デモ（このページで動作確認）</h2>
-        <p>
-          画面下（または中央）に ConsentDock が表示されます。<br/>
-          同意/拒否を押してからページをリロードし、表示されないこと（状態が保存されること）を確認してください。
-        </p>
+      <section class="card mb-4" id="demo">
+        <div class="card-body">
+          <h2 class="h4 card-title mb-3">デモ（このページで動作確認）</h2>
+          <p class="text-secondary">
+            画面下（または中央）に ConsentDock が表示されます。<br/>
+            同意/拒否を押してからページをリロードし、表示されないこと（状態が保存されること）を確認してください。
+          </p>
 
-        <div class="row">
-          <button class="btn primary" id="btn-open">ConsentDock を再表示</button>
-          <button class="btn warn" id="btn-reset">状態をリセット（再同意）</button>
-          <button class="btn" id="btn-state">現在の状態を確認</button>
-        </div>
+          <div class="d-flex flex-wrap gap-2 mb-4">
+            <button class="btn btn-primary" id="btn-open">ConsentDock を再表示</button>
+            <button class="btn btn-warning" id="btn-reset">状態をリセット（再同意）</button>
+            <button class="btn btn-outline-secondary" id="btn-state">現在の状態を確認</button>
+          </div>
 
-        <div class="kv" id="kv">
-          <div class="k">State</div><div id="kv-state">unknown</div>
-          <div class="k">Storage Key</div><div id="kv-key">-</div>
-          <div class="k">Consent Mode</div><div id="kv-cm">enabled</div>
-          <div class="k">dataLayer</div><div id="kv-dl">-</div>
-        </div>
+          <div class="border rounded-3 p-2 bg-body-tertiary shadow-sm" id="kv">
+            <div class="kv-row"><span class="kv-key">State</span><span class="kv-val" id="kv-state">unknown</span></div>
+            <div class="kv-row"><span class="kv-key">Storage Key</span><span class="kv-val" id="kv-key">-</span></div>
+            <div class="kv-row"><span class="kv-key">Consent Mode</span><span class="kv-val" id="kv-cm">enabled</span></div>
+            <div class="kv-row"><span class="kv-key">dataLayer</span><span class="kv-val" id="kv-dl">-</span></div>
+          </div>
 
-        <div class="note">
-          <strong>初心者向けメモ:</strong> 状態はブラウザに保存されます。別ブラウザ/シークレットモードでは「初回」に戻ります。
-          まずは <code>btn-reset</code> で戻して試すのが安全です。
+          <div class="alert alert-info border-0 bg-info bg-opacity-10 text-info mt-3 small mb-0">
+            <strong>初心者向けメモ:</strong> 状態はブラウザに保存されます。別ブラウザ/シークレットモードでは「初回」に戻ります。
+            まずは <code>btn-reset</code> で戻して試すのが安全です。
+          </div>
         </div>
       </section>
 
       <!-- What it does / What it doesn't -->
-      <section class="card" id="features">
-        <h2>何ができる？（できない？）</h2>
+      <section class="card mb-4" id="features">
+        <div class="card-body">
+          <h2 class="h4 card-title mb-4">何ができる？（できない？）</h2>
 
-        <div class="cols2">
-          <div>
-            <h3>できること（実用最小）</h3>
-            <div class="pill">同意 / 拒否 / 詳細</div>
-            <div class="pill">初回のみ表示</div>
-            <div class="pill">localStorage保存</div>
-            <div class="pill">Consent Mode v2</div>
-            <div class="pill">1ファイル完結</div>
-            <p>
-              “日本サイトで困りがちな最低限” に絞った設計です。制作会社・WordPress・静的サイトでの後付け導入に向きます。
-            </p>
-          </div>
+          <div class="row g-4">
+            <div class="col-md-6">
+              <h3 class="h6 fw-bold border-start border-primary border-4 ps-2 mb-3">できること（実用最小）</h3>
+              <div class="d-flex flex-wrap gap-1 mb-3">
+                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">同意 / 拒否 / 詳細</span>
+                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">初回のみ表示</span>
+                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">localStorage保存</span>
+                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">Consent Mode v2</span>
+                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">1ファイル完結</span>
+              </div>
+              <p class="small text-secondary">
+                “日本サイトで困りがちな最低限” に絞った設計です。制作会社・WordPress・静的サイトでの後付け導入に向きます。
+              </p>
+            </div>
 
-          <div>
-            <h3>できないこと（非ゴール）</h3>
-            <div class="pill">IAB TCF</div>
-            <div class="pill">ベンダー管理</div>
-            <div class="pill">自動スキャン</div>
-            <div class="pill">管理画面</div>
-            <div class="pill">大規模CMP</div>
-            <p>
-              ConsentDock はIAB TCF 準拠のフル CMP を目指しません。スコープを小さく保ち、現場で導入しやすいことを優先します。
-            </p>
+            <div class="col-md-6">
+              <h3 class="h6 fw-bold border-start border-secondary border-4 ps-2 mb-3">できないこと（非ゴール）</h3>
+              <div class="d-flex flex-wrap gap-1 mb-3">
+                <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">IAB TCF</span>
+                <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">ベンダー管理</span>
+                <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">自動スキャン</span>
+                <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">管理画面</span>
+                <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">大規模CMP</span>
+              </div>
+              <p class="small text-secondary text-muted">
+                ConsentDock はIAB TCF 準拠のフル CMP を目指しません。スコープを小さく保ち、現場で導入しやすいことを優先します。
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
       <!-- GA4 / Consent Mode -->
-      <section class="card" id="ga4">
-        <h2>GA4 / Google Consent Mode v2 連携（よくあるつまずき）</h2>
+      <section class="card mb-4" id="ga4">
+        <div class="card-body">
+          <h2 class="h4 card-title mb-3">GA4 / Google Consent Mode v2 連携</h2>
 
-        <h3>なぜ「head に置く」の？</h3>
-        <p>
-          GA4 などのタグが先に実行されると、未同意でも計測が始まる可能性があります。<br/>
-          そのため <strong>可能なら</strong> <code>consent default: denied</code> を早めに設定しておくのが安全です。
-        </p>
+          <h3 class="h6 mt-4 fw-bold">なぜ「head に置く」の？</h3>
+          <p class="text-secondary small">
+            GA4 などのタグが先に実行されると、未同意でも計測が始まる可能性があります。<br/>
+            そのため <strong>可能なら</strong> <code>consent default: denied</code> を早めに設定しておくのが安全です。
+          </p>
 
-        <h3>推奨（堅牢な順序）</h3>
-        <pre>&lt;script&gt;
+          <h3 class="h6 mt-4 fw-bold">推奨（堅牢な順序）</h3>
+          <pre><code>&lt;script&gt;
 window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('consent', 'default', {
@@ -433,152 +329,120 @@ gtag('consent', 'default', {
 &lt;script&gt;
 gtag('js', new Date());
 gtag('config', 'G-XXXXXXX');
-&lt;/script&gt;</pre>
+&lt;/script&gt;</code></pre>
 
-        <div class="note">
-          <strong>注意:</strong> “Consent Mode のシグナル” と “実際のタグ挙動” は別物です。<br/>
-          タグ側の設定や実装（GA4 / Google タグ / GTM）により、期待する動作が変わることがあります。
+          <div class="alert alert-warning border-0 bg-warning bg-opacity-10 text-warning mt-3 small">
+            <strong>注意:</strong> “Consent Mode のシグナル” と “実際のタグ挙動” は別物です。<br/>
+            タグ側の設定や実装（GA4 / Google タグ / GTM）により、期待する動作が変わることがあります。
+          </div>
         </div>
       </section>
 
       <!-- CSP troubleshooting -->
-      <section class="card" id="csp">
-        <h2>「動かない」原因で多いのは CSP です</h2>
-        <p>
-          企業サイトなどでは CSP（Content Security Policy）が厳しく、<code>&lt;style&gt;</code> の注入がブロックされる場合があります。<br/>
-          ConsentDock は 1ファイル完結のため、CSS を <code>&lt;style&gt;</code> として注入します。
-        </p>
+      <section class="card mb-4" id="csp">
+        <div class="card-body">
+          <h2 class="h4 card-title mb-3">「動かない」原因で多いのは CSP です</h2>
+          <p class="text-secondary small">
+            企業サイトなどでは CSP（Content Security Policy）が厳しく、<code>&lt;style&gt;</code> の注入がブロックされる場合があります。<br/>
+            ConsentDock は 1ファイル完結のため、CSS を <code>&lt;style&gt;</code> として注入します。
+          </p>
 
-        <div class="note bad">
-          <strong>症状:</strong> 何も表示されない / コンソールに CSP エラーが出る（style-src で拒否される）
-        </div>
+          <div class="alert alert-danger border-0 bg-danger bg-opacity-10 text-danger small">
+            <strong>症状:</strong> 何も表示されない / コンソールに CSP エラーが出る（style-src で拒否される）
+          </div>
 
-        <h3>対策 A（簡単）: style-src 'unsafe-inline'</h3>
-        <pre>Content-Security-Policy: style-src 'unsafe-inline' ...</pre>
+          <h3 class="h6 mt-4 fw-bold">対策 A（簡単）: style-src 'unsafe-inline'</h3>
+          <pre><code>Content-Security-Policy: style-src 'unsafe-inline' ...</code></pre>
 
-        <h3>対策 B（推奨）: nonce 運用</h3>
-        <p>nonce を採用しているサイトでは、<code>cspNonce</code> を設定し、注入される style タグに nonce を付与します。</p>
-        <pre>&lt;script&gt;
+          <h3 class="h6 mt-4 fw-bold">対策 B（推奨）: nonce 運用</h3>
+          <p class="text-secondary small">nonce を採用しているサイトでは、<code>cspNonce</code> を設定し、注入される style タグに nonce を付与します。</p>
+          <pre><code>&lt;script&gt;
 window.CONSENTDOCK_CONFIG = {
   cspNonce: "YOUR_NONCE_VALUE"
 };
 &lt;/script&gt;
-&lt;script src="/consentdock.js" defer&gt;&lt;/script&gt;</pre>
-
-        <div class="note">
-          <strong>補足:</strong> CSP はサイト全体のセキュリティ方針です。運用ポリシーに合わせて調整してください。
+&lt;script src="/consentdock.js" defer&gt;&lt;/script&gt;</code></pre>
         </div>
       </section>
 
       <!-- Promo -->
-      <section class="card" id="work">
-        <h2>制作・カスタム開発のご依頼（門王）</h2>
-        <p>
-          ConsentDock は <strong>門王（<a href="https://monou.jp" target="_blank" rel="noopener">https://monou.jp</a>）</strong>が制作しています。<br/>
-          同様の「既存サイトに後付けする軽量スクリプト」や、GA4 / Consent Mode / タグ設計などの
-          <strong>開発依頼を受け付けています</strong>。
-        </p>
-
-        <div class="note ok">
-          <strong>対応できる例:</strong><br/>
-          ・既存サイトの要件に合わせた UI / 文言 / 表示条件のカスタム<br/>
-          ・CSP/セキュリティ制約に合わせた実装（nonce/strict CSP）<br/>
-          ・GA4 / GTM / Consent Mode の設計・導入支援<br/>
-          ・WordPress テーマ/プラグインとしての組み込み
+      <section class="card mb-4" id="work">
+        <div class="card-body text-center py-4">
+          <h2 class="h4 card-title mb-3">制作・カスタム開発のご依頼</h2>
+          <p class="text-secondary">
+            ConsentDock は <strong>門王（<a href="https://monou.jp" target="_blank" rel="noopener" class="text-info">https://monou.jp</a>）</strong>が制作しています。<br/>
+            GA4 / Consent Mode 設計や、サイトへの組み込み・カスタマイズの
+            <strong>開発依頼を受け付けています</strong>。
+          </p>
+          <a href="https://monou.jp" target="_blank" rel="noopener" class="btn btn-outline-info px-4">monou.jp を見る</a>
         </div>
-
-        <p class="small">
-          お問い合わせ・ご相談は <a href="https://monou.jp" target="_blank" rel="noopener">monou.jp</a> からお願いします。
-        </p>
       </section>
 
-      <!-- ============================================================
-           BELOW: original content (kept + moved down)
-           ============================================================ -->
-      <section class="card" id="appendix">
-        <h2>補足(詳細)</h2>
-
-        <h3>設定（任意）</h3>
-        <p>ページの <code>&lt;head&gt;</code> で <code>window.CONSENTDOCK_CONFIG</code> を定義して上書きできます。</p>
-        <pre>&lt;script&gt;
-window.CONSENTDOCK_CONFIG = {
-  position: "bottom",      // "bottom" | "center"
-  detailsUrl: "/privacy",
-  theme: "auto",
-  storageKey: "consentdock"
-};
-&lt;/script&gt;
-&lt;script src="/consentdock.js" defer&gt;&lt;/script&gt;</pre>
-
-        <h3>Consent Mode v2（推奨の順序）</h3>
-        <p>未同意の初回に計測が先に走るのを避けるため、可能なら <code>consent default</code> を先に積みます。</p>
-        <pre>&lt;script&gt;
-window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('consent', 'default', {
-  ad_storage: 'denied',
-  analytics_storage: 'denied',
-  ad_user_data: 'denied',
-  ad_personalization: 'denied',
-  wait_for_update: 500
-});
-&lt;/script&gt;</pre>
-
-        <div class="note">
-          <strong>注意:</strong> 実際のタグ挙動は GA4 / Google タグ側の設定にも依存します。
-          このデモは「Consent Mode のシグナル更新」と「同意状態の保存・復元」を確認する用途です。
-        </div>
-
-        <h3>リポジトリ構成（GitHub Pages）</h3>
-        <pre>/
+      <!-- Appendix -->
+      <section class="card mb-4" id="appendix">
+        <div class="card-body">
+          <h2 class="h4 card-title mb-3">補足（詳細）</h2>
+          <h3 class="h6 mt-4 fw-bold text-secondary">リポジトリ構成</h3>
+          <pre><code>/
 ├─ docs/
-│  └─ index.html        ← このファイル
-├─ consentdock.js    ← 配布ファイル（1ファイル）
+│  └─ index.html
+├─ consentdock.js
 ├─ README.md
-└─ LICENSE</pre>
+└─ LICENSE</code></pre>
 
-        <h3>Public API（任意）</h3>
-        <pre>ConsentDock.open();      // 再表示
-ConsentDock.reset();     // 状態リセット（再同意）
-ConsentDock.getState();  // 'unknown' | 'granted' | 'denied'</pre>
+          <h3 class="h6 mt-4 fw-bold text-secondary">Public API</h3>
+          <pre><code>ConsentDock.open();      // 再表示
+ConsentDock.reset();     // 状態リセット
+ConsentDock.getState();  // 'unknown' | 'granted' | 'denied'</code></pre>
+        </div>
       </section>
     </div>
 
     <!-- TOC / side -->
-    <aside>
-      <nav class="toc">
-        <h2>目次</h2>
-        <a href="#install">はじめに（3ステップ）</a>
-        <a href="#demo">デモ操作</a>
-        <a href="#features">できること / できないこと</a>
-        <a href="#ga4">GA4 / Consent Mode</a>
-        <a href="#csp">CSPで動かない場合</a>
-        <a href="#work">制作・開発依頼（門王）</a>
-        <a href="#appendix">補足（詳細）</a>
-      </nav>
+    <aside class="col-lg-4">
+      <div class="toc-sticky">
+        <nav class="card mb-4 shadow-sm border-0">
+          <div class="card-body">
+            <h2 class="h6 card-title mb-3 fw-bold text-uppercase tracking-wider">目次</h2>
+            <div class="list-group list-group-flush small">
+              <a href="#install" class="list-group-item list-group-item-action border-0 px-0 py-2 bg-transparent text-secondary">はじめに（3ステップ）</a>
+              <a href="#demo" class="list-group-item list-group-item-action border-0 px-0 py-2 bg-transparent text-secondary">デモ操作</a>
+              <a href="#features" class="list-group-item list-group-item-action border-0 px-0 py-2 bg-transparent text-secondary">できること / できないこと</a>
+              <a href="#ga4" class="list-group-item list-group-item-action border-0 px-0 py-2 bg-transparent text-secondary">GA4 / Consent Mode</a>
+              <a href="#csp" class="list-group-item list-group-item-action border-0 px-0 py-2 bg-transparent text-secondary">CSPで動かない場合</a>
+              <a href="#work" class="list-group-item list-group-item-action border-0 px-0 py-2 bg-transparent text-secondary">制作・開発依頼</a>
+              <a href="#appendix" class="list-group-item list-group-item-action border-0 px-0 py-2 bg-transparent text-secondary">補足（詳細）</a>
+            </div>
+          </div>
+        </nav>
 
-      <section class="card" style="margin-top:16px;">
-        <h2>このページの使い方</h2>
-        <p class="small">
-          1) まず <a href="#demo">デモ操作</a> で同意/拒否→リロードを確認<br/>
-          2) 次に <a href="#install">導入手順</a> をコピペ<br/>
-          3) もし表示されない場合は <a href="#csp">CSP</a> を確認
-        </p>
-        <div class="note">
-          <strong>Tip:</strong> 開発者ツール（Console / Application）で
-          <code>localStorage</code> と <code>dataLayer</code> を見ると理解が早いです。
-        </div>
-      </section>
+        <section class="card bg-primary bg-opacity-10 border-0">
+          <div class="card-body">
+            <h2 class="h6 card-title mb-2 fw-bold">このページの使い方</h2>
+            <p class="small text-secondary mb-3">
+              1) まず <a href="#demo" class="text-info">デモ操作</a> で動作を確認<br/>
+              2) 次に <a href="#install" class="text-info">導入手順</a> をコピペ<br/>
+              3) <a href="#csp" class="text-info">CSP</a> 設定も併せて確認
+            </p>
+            <div class="p-2 bg-body rounded small">
+              <strong>Tip:</strong> 開発者ツールで
+              <code>localStorage</code> と <code>dataLayer</code> を見ると理解が早いです。
+            </div>
+          </div>
+        </section>
+      </div>
     </aside>
   </div>
 </main>
 
-<footer>
-  <div class="wrap">
-    <div>© 門王 (https://monou.jp/) / ConsentDock Demo Page</div>
-    <div class="small">This page is for demonstration purposes on GitHub Pages. Modify freely for your repository.</div>
+<footer class="bg-body-tertiary border-top py-5 mt-5">
+  <div class="container text-center">
+    <div class="mb-2">© 門王 (https://monou.jp/) / ConsentDock Demo Page</div>
+    <div class="small text-secondary">This page is for demonstration purposes on GitHub Pages. Modify freely for your repository.</div>
   </div>
 </footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
 
 <script>
   (function () {
