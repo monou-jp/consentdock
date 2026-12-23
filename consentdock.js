@@ -1,4 +1,4 @@
-/*! ConsentDock v0.1.0 - ultra-light cookie/privacy consent bar (BSD-3-Clause) */
+/*! ConsentDock v0.2.0 - ultra-light cookie/privacy consent bar (BSD-3-Clause) */
 /*!
  * ConsentDock
  * Copyright (c) 2026 門王 (https://monou.jp)
@@ -32,15 +32,23 @@
 (function (window, document) {
     'use strict';
 
+    // Guard against double inclusion of the script
+    if (window.ConsentDock && window.ConsentDock._loaded) return;
+
+    var VERSION = '0.2.0';
+
     // ============================================================
     // Config
     // ============================================================
     var DEFAULTS = {
-        version: 1,
+        version: 1,         // bump to ask everyone for consent again
         storageKey: 'consentdock',
+        expiresDays: 0,     // re-ask after N days (0 = never expires)
         position: 'bottom', // 'bottom' | 'center'
-        detailsUrl: '',     // optional (opens in new tab)
+        detailsUrl: '',     // optional
+        detailsNewTab: true,
         theme: 'auto',      // 'auto' | 'light' | 'dark'
+        htmlClass: true,    // add consent-granted / consent-denied / consent-unknown to <html>
         colors: {
             light: {
                 bg: 'rgba(255,255,255,.98)',
@@ -49,6 +57,7 @@
                 primaryText: '#fff',
                 ghostBorder: 'rgba(0,0,0,.2)',
                 ghostText: 'rgba(15,15,18,.92)',
+                ghostHoverBg: 'rgba(0,0,0,.05)',
                 linkText: 'rgba(15,15,18,.92)'
             },
             dark: {
@@ -58,14 +67,21 @@
                 primaryText: '#fff',
                 ghostBorder: 'rgba(255,255,255,.25)',
                 ghostText: 'rgba(255,255,255,.92)',
+                ghostHoverBg: 'rgba(255,255,255,.1)',
                 linkText: 'rgba(255,255,255,.92)'
             }
         },
-        cspNonce: '',       // optional: nonce for <style> to satisfy strict CSP
+        cspNonce: '',       // optional: nonce for <style> / activated <script> to satisfy strict CSP
+
+        // Callbacks (optional)
+        onAccept: null,     // function () {}
+        onReject: null,     // function () {}
+        onChange: null,     // function (status) {}  status: 'granted' | 'denied' | 'unknown'
 
         // Google Consent Mode v2
         consentMode: {
             enabled: true,
+            setDefault: true,   // push gtag('consent','default',denied) on load
             waitForUpdateMs: 500,
             denied: {
                 ad_storage: 'denied',
@@ -85,72 +101,80 @@
             message: '当サイトでは、利用状況の分析等のためCookie等を使用する場合があります。',
             accept: '同意する',
             reject: '拒否する',
-            details: '詳細を見る'
+            details: '詳細を見る',
+            ariaLabel: 'Cookie の利用に関する同意'
         }
     };
+
+    var STATUS_GRANTED = 'granted';
+    var STATUS_DENIED = 'denied';
+    var STATUS_UNKNOWN = 'unknown';
 
     function hasOwn(obj, key) {
         return Object.prototype.hasOwnProperty.call(obj, key);
     }
 
+    function isObject(v) {
+        return !!v && typeof v === 'object';
+    }
+
     function extend(target, src) {
-        if (!src) return target;
+        if (!isObject(src)) return target;
         for (var k in src) {
             if (hasOwn(src, k)) target[k] = src[k];
         }
         return target;
     }
 
-    function mergeTexts(base, extra) {
-        var out = {};
-        extend(out, base || {});
-        if (extra && typeof extra === 'object') extend(out, extra);
-        return out;
+    function merge(base, extra) {
+        return extend(extend({}, base), extra);
+    }
+
+    function isValidStatus(s) {
+        return s === STATUS_GRANTED || s === STATUS_DENIED;
+    }
+
+    // Allow only relative URLs and http(s)/mailto (blocks javascript:, data:, etc.)
+    function safeUrl(u) {
+        if (typeof u !== 'string') return '';
+        u = u.replace(/^\s+|\s+$/g, '');
+        if (!u) return '';
+        // browsers ignore control chars / whitespace when parsing the scheme
+        var probe = u.replace(/[\u0000- \u007f]/g, '');
+        var m = /^([a-zA-Z][a-zA-Z0-9+.\-]*):/.exec(probe);
+        if (m && !/^(https?|mailto)$/i.test(m[1])) return '';
+        return u;
     }
 
     function mergeConfig() {
-        var cfg = {};
-        extend(cfg, DEFAULTS);
+        var user = isObject(window.CONSENTDOCK_CONFIG) ? window.CONSENTDOCK_CONFIG : {};
+        var cfg = merge(DEFAULTS, user);
 
-        // Shallow override (window.CONSENTDOCK_CONFIG)
-        if (window.CONSENTDOCK_CONFIG && typeof window.CONSENTDOCK_CONFIG === 'object') {
-            extend(cfg, window.CONSENTDOCK_CONFIG);
-        }
+        // nested objects
+        cfg.texts = merge(DEFAULTS.texts, user.texts);
 
-        // merge nested objects
-        cfg.texts = mergeTexts(DEFAULTS.texts, cfg.texts);
-        if (cfg.colors && typeof cfg.colors === 'object') {
-            var colors = {};
-            extend(colors, DEFAULTS.colors);
-            if (cfg.colors.light) {
-                colors.light = {};
-                extend(colors.light, DEFAULTS.colors.light);
-                extend(colors.light, cfg.colors.light);
-            }
-            if (cfg.colors.dark) {
-                colors.dark = {};
-                extend(colors.dark, DEFAULTS.colors.dark);
-                extend(colors.dark, cfg.colors.dark);
-            }
-            cfg.colors = colors;
+        var uc = isObject(user.colors) ? user.colors : {};
+        cfg.colors = {
+            light: merge(DEFAULTS.colors.light, uc.light),
+            dark: merge(DEFAULTS.colors.dark, uc.dark)
+        };
+
+        if (user.consentMode === false) {
+            cfg.consentMode = merge(DEFAULTS.consentMode, { enabled: false });
         } else {
-            cfg.colors = DEFAULTS.colors;
-        }
-
-        if (cfg.consentMode && typeof cfg.consentMode === 'object') {
-            var cm = {};
-            extend(cm, DEFAULTS.consentMode);
-            extend(cm, cfg.consentMode);
-            cm.denied = mergeTexts(DEFAULTS.consentMode.denied, cm.denied);
-            cm.granted = mergeTexts(DEFAULTS.consentMode.granted, cm.granted);
+            var cm = merge(DEFAULTS.consentMode, user.consentMode);
+            var ucm = isObject(user.consentMode) ? user.consentMode : {};
+            cm.denied = merge(DEFAULTS.consentMode.denied, ucm.denied);
+            cm.granted = merge(DEFAULTS.consentMode.granted, ucm.granted);
             cfg.consentMode = cm;
-        } else {
-            cfg.consentMode = DEFAULTS.consentMode;
         }
 
         // normalize
         if (cfg.position !== 'bottom' && cfg.position !== 'center') cfg.position = 'bottom';
         if (cfg.theme !== 'auto' && cfg.theme !== 'light' && cfg.theme !== 'dark') cfg.theme = 'auto';
+        if (typeof cfg.storageKey !== 'string' || !cfg.storageKey) cfg.storageKey = DEFAULTS.storageKey;
+        cfg.expiresDays = Number(cfg.expiresDays) > 0 ? Number(cfg.expiresDays) : 0;
+        cfg.detailsUrl = safeUrl(cfg.detailsUrl);
 
         return cfg;
     }
@@ -160,16 +184,16 @@
     // ============================================================
     // Storage
     // ============================================================
-    function safeJsonParse(s) {
-        try { return JSON.parse(s); } catch (e) { return null; }
-    }
-
     function storageGet() {
         try {
             var raw = window.localStorage.getItem(CONFIG.storageKey);
             if (!raw) return null;
-            var obj = safeJsonParse(raw);
-            if (!obj || obj.v !== CONFIG.version || !obj.status) return null;
+            var obj = JSON.parse(raw);
+            if (!isObject(obj) || obj.v !== CONFIG.version || !isValidStatus(obj.status)) return null;
+            if (CONFIG.expiresDays > 0) {
+                if (typeof obj.ts !== 'number') return null;
+                if (Date.now() - obj.ts > CONFIG.expiresDays * 86400000) return null;
+            }
             return obj;
         } catch (e) {
             return null;
@@ -190,6 +214,9 @@
         try { window.localStorage.removeItem(CONFIG.storageKey); } catch (e) {}
     }
 
+    // Current status (kept in memory so it works even when localStorage is unavailable)
+    var currentStatus = STATUS_UNKNOWN;
+
     // ============================================================
     // Google Consent Mode v2 (gtag / dataLayer)
     // ============================================================
@@ -198,35 +225,113 @@
         window.dataLayer.push(arguments);
     }
 
-    function ensureDefaultDeniedOnce() {
-        if (!CONFIG.consentMode || !CONFIG.consentMode.enabled) return;
-        if (ensureDefaultDeniedOnce._done) return;
-        ensureDefaultDeniedOnce._done = true;
-
-        var denied = CONFIG.consentMode.denied || {};
-        var waitMs = CONFIG.consentMode.waitForUpdateMs;
-        var payload = {};
-        for (var k in denied) {
-            if (hasOwn(denied, k)) payload[k] = denied[k];
+    function copy(map) {
+        var out = {};
+        for (var k in map) {
+            if (hasOwn(map, k)) out[k] = map[k];
         }
-        if (typeof waitMs === 'number') payload.wait_for_update = waitMs;
+        return out;
+    }
+
+    var defaultPushed = false;
+
+    function pushDefaultOnce() {
+        if (!CONFIG.consentMode.enabled || !CONFIG.consentMode.setDefault) return;
+        if (defaultPushed) return;
+        defaultPushed = true;
+
+        var payload = copy(CONFIG.consentMode.denied || {});
+        var waitMs = CONFIG.consentMode.waitForUpdateMs;
+        if (typeof waitMs === 'number' && waitMs > 0) payload.wait_for_update = waitMs;
 
         gtag('consent', 'default', payload);
     }
 
-    function applyConsent(status) {
-        if (!CONFIG.consentMode || !CONFIG.consentMode.enabled) return;
+    function pushUpdate(status) {
+        if (!CONFIG.consentMode.enabled) return;
+        var map = (status === STATUS_GRANTED) ? CONFIG.consentMode.granted : CONFIG.consentMode.denied;
+        gtag('consent', 'update', copy(map || {}));
+    }
 
-        var map = (status === 'granted')
-            ? (CONFIG.consentMode.granted || {})
-            : (CONFIG.consentMode.denied || {});
+    // ============================================================
+    // <html> class / events / callbacks
+    // ============================================================
+    var CLASS_PREFIX = 'consent-';
 
-        var payload = {};
-        for (var k in map) {
-            if (hasOwn(map, k)) payload[k] = map[k];
+    function setHtmlClass(status) {
+        if (!CONFIG.htmlClass) return;
+        var el = document.documentElement;
+        if (!el) return;
+        var list = (' ' + (el.className || '') + ' ')
+            .replace(/\sconsent-(granted|denied|unknown)(?=\s)/g, ' ');
+        el.className = (list + ' ' + CLASS_PREFIX + status).replace(/^\s+|\s+$/g, '').replace(/\s+/g, ' ');
+    }
+
+    function safeCall(fn, arg) {
+        if (typeof fn !== 'function') return;
+        try { fn(arg); } catch (e) {
+            if (window.console && console.error) console.error('[ConsentDock] callback error:', e);
+        }
+    }
+
+    function dispatch(name, status) {
+        var ev;
+        try {
+            ev = new CustomEvent(name, { detail: { status: status } });
+        } catch (e) {
+            try {
+                ev = document.createEvent('CustomEvent');
+                ev.initCustomEvent(name, false, false, { status: status });
+            } catch (e2) { return; }
+        }
+        document.dispatchEvent(ev);
+    }
+
+    function notifyChange(status) {
+        if (status === STATUS_GRANTED) safeCall(CONFIG.onAccept);
+        if (status === STATUS_DENIED) safeCall(CONFIG.onReject);
+        safeCall(CONFIG.onChange, status);
+        dispatch('consentdock:change', status);
+    }
+
+    // ============================================================
+    // Consent-gated scripts / iframes
+    //   <script type="text/plain" data-consentdock="granted">...</script>
+    //   <script type="text/plain" data-consentdock="granted" src="..."></script>
+    //   <iframe data-consentdock-src="https://..."></iframe>
+    // ============================================================
+    function getNonce(el) {
+        return el.nonce || el.getAttribute('nonce') || CONFIG.cspNonce || '';
+    }
+
+    function activateGated() {
+        if (currentStatus !== STATUS_GRANTED) return;
+
+        var scripts = document.querySelectorAll('script[type="text/plain"][data-consentdock="granted"]');
+        for (var i = 0; i < scripts.length; i++) {
+            var old = scripts[i];
+            if (!old.parentNode) continue;
+            var s = document.createElement('script');
+            var attrs = old.attributes;
+            for (var a = 0; a < attrs.length; a++) {
+                var name = attrs[a].name;
+                if (name === 'type' || name === 'data-consentdock' || name === 'nonce') continue;
+                s.setAttribute(name, attrs[a].value);
+            }
+            var nonce = getNonce(old);
+            if (nonce) s.nonce = nonce;
+            if (old.hasAttribute('data-type')) s.type = old.getAttribute('data-type');
+            if (!old.src) s.text = old.text;
+            else if (!old.hasAttribute('async')) s.async = false; // keep execution order
+            old.parentNode.replaceChild(s, old);
         }
 
-        gtag('consent', 'update', payload);
+        var frames = document.querySelectorAll('[data-consentdock-src]');
+        for (var j = 0; j < frames.length; j++) {
+            var src = safeUrl(frames[j].getAttribute('data-consentdock-src'));
+            frames[j].removeAttribute('data-consentdock-src');
+            if (src) frames[j].setAttribute('src', src);
+        }
     }
 
     // ============================================================
@@ -238,68 +343,61 @@
     function injectStyleOnce() {
         if (document.getElementById(STYLE_ID)) return;
 
+        var R = '#' + ROOT_ID;
         var css =
-            '#' + ROOT_ID + '{position:fixed;z-index:2147483647;left:0;right:0;bottom:0;pointer-events:none;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;}' +
-            '#' + ROOT_ID + ' .cd-wrap{pointer-events:auto;margin:12px;}' +
-            '#' + ROOT_ID + ' .cd-bar{border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.15);padding:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;}' +
-            '#' + ROOT_ID + ' .cd-msg{font-size:14px;line-height:1.4;min-width:0;}' +
-            '#' + ROOT_ID + ' .cd-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;}' +
-            '#' + ROOT_ID + ' .cd-btn{appearance:none;border:1px solid transparent;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1;cursor:pointer;text-align:center;}' +
-            '#' + ROOT_ID + ' .cd-btn:focus{outline:2px solid rgba(100,150,250,.9);outline-offset:2px;}' +
-            '#' + ROOT_ID + ' .cd-primary{background:rgba(30,100,240,.95);color:#fff;}' +
-            '#' + ROOT_ID + ' .cd-ghost{background:transparent;border:1px solid rgba(0,0,0,.2);color:inherit;transition:background-color .2s,color .2s,border-color .2s;}' +
-            '#' + ROOT_ID + ' .cd-ghost:hover{background:rgba(0,0,0,.05);}' +
-            '#' + ROOT_ID + ' .cd-link{background:transparent;border-color:transparent;text-decoration:underline;color:inherit;}' +
-            '#' + ROOT_ID + ' .cd-center{top:0;bottom:0;display:flex;align-items:center;justify-content:center;}' +
-            '#' + ROOT_ID + ' .cd-center .cd-wrap{max-width:720px;width:calc(100% - 24px);}' +
-            '@media (max-width:420px){' +
-            '#' + ROOT_ID + ' .cd-bar{flex-direction:column;align-items:stretch;}' +
-            '#' + ROOT_ID + ' .cd-actions{justify-content:stretch;}' +
-            '#' + ROOT_ID + ' .cd-btn{width:100%;}' +
+            R + '{position:fixed;z-index:2147483647;left:0;right:0;bottom:0;pointer-events:none;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}' +
+            R + ',' + R + ' *{box-sizing:border-box;}' +
+            R + ' .cd-wrap{pointer-events:auto;margin:12px;}' +
+            R + ' .cd-bar{background:var(--cd-bg);color:var(--cd-text);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.15);padding:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;}' +
+            R + ' .cd-msg{font-size:14px;line-height:1.5;min-width:0;margin:0;}' +
+            R + ' .cd-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0;}' +
+            R + ' .cd-btn{appearance:none;-webkit-appearance:none;margin:0;font:inherit;font-size:14px;line-height:1.2;border:1px solid transparent;border-radius:10px;padding:10px 12px;cursor:pointer;text-align:center;}' +
+            R + ' .cd-btn:focus-visible{outline:2px solid rgba(100,150,250,.9);outline-offset:2px;}' +
+            R + ' .cd-primary{background:var(--cd-primary-bg);color:var(--cd-primary-text);}' +
+            R + ' .cd-ghost{background:transparent;border-color:var(--cd-ghost-border);color:var(--cd-ghost-text);transition:background-color .2s,color .2s,border-color .2s;}' +
+            R + ' .cd-ghost:hover{background:var(--cd-ghost-hover-bg);}' +
+            R + ' .cd-link{background:transparent;text-decoration:underline;color:var(--cd-link-text);}' +
+            R + '.cd-center{top:0;display:flex;align-items:center;justify-content:center;}' +
+            R + '.cd-center .cd-wrap{max-width:720px;width:calc(100% - 24px);}' +
+            '@media (max-width:600px){' +
+            R + ' .cd-bar{flex-direction:column;align-items:stretch;}' +
+            R + ' .cd-actions{justify-content:stretch;}' +
+            R + ' .cd-btn{flex:1 1 auto;}' +
             '}' +
-            '';
+            '@media (max-width:420px){' + R + ' .cd-btn{width:100%;}}' +
+            '@media (prefers-reduced-motion:reduce){' + R + ' *{transition:none!important;}}' +
+            '@media print{' + R + '{display:none!important;}}';
 
         var style = document.createElement('style');
         style.id = STYLE_ID;
-        style.type = 'text/css';
         if (CONFIG.cspNonce) style.setAttribute('nonce', CONFIG.cspNonce);
         style.appendChild(document.createTextNode(css));
         (document.head || document.documentElement).appendChild(style);
     }
 
-    function computeAutoTheme() {
+    function currentTheme() {
+        if (CONFIG.theme === 'light' || CONFIG.theme === 'dark') return CONFIG.theme;
         try {
-            if (CONFIG.theme === 'light') return 'light';
-            if (CONFIG.theme === 'dark') return 'dark';
             if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
         } catch (e) {}
         return 'light';
     }
 
-    function applyTheme(barEl) {
-        var t = computeAutoTheme();
-        var c = (t === 'dark') ? CONFIG.colors.dark : CONFIG.colors.light;
+    var COLOR_VARS = {
+        bg: '--cd-bg',
+        text: '--cd-text',
+        primaryBg: '--cd-primary-bg',
+        primaryText: '--cd-primary-text',
+        ghostBorder: '--cd-ghost-border',
+        ghostText: '--cd-ghost-text',
+        ghostHoverBg: '--cd-ghost-hover-bg',
+        linkText: '--cd-link-text'
+    };
 
-        barEl.style.background = c.bg;
-        barEl.style.color = c.text;
-
-        var primaries = barEl.querySelectorAll('.cd-primary');
-        for (var k = 0; k < primaries.length; k++) {
-            primaries[k].style.background = c.primaryBg;
-            primaries[k].style.color = c.primaryText;
-        }
-
-        var ghosts = barEl.querySelectorAll('.cd-ghost');
-        for (var i = 0; i < ghosts.length; i++) {
-            ghosts[i].style.borderColor = c.ghostBorder;
-            ghosts[i].style.color = c.ghostText;
-            ghosts[i].onmouseenter = function () { this.style.background = (t === 'dark' ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.05)'); };
-            ghosts[i].onmouseleave = function () { this.style.background = 'transparent'; };
-        }
-
-        var links = barEl.querySelectorAll('.cd-link');
-        for (var j = 0; j < links.length; j++) {
-            links[j].style.color = c.linkText;
+    function applyTheme(el) {
+        var c = CONFIG.colors[currentTheme()];
+        for (var k in COLOR_VARS) {
+            if (hasOwn(COLOR_VARS, k) && c[k] != null) el.style.setProperty(COLOR_VARS[k], String(c[k]));
         }
     }
 
@@ -307,10 +405,13 @@
     // UI
     // ============================================================
     var rootEl = null;
+    var btnAcceptEl = null;
+    var returnFocusEl = null;
 
     function buildUI() {
+        if (rootEl && rootEl.parentNode) return rootEl;
         var existing = document.getElementById(ROOT_ID);
-        if (existing) return existing;
+        if (existing) { rootEl = existing; return rootEl; }
 
         injectStyleOnce();
 
@@ -323,9 +424,14 @@
 
         var bar = document.createElement('div');
         bar.className = 'cd-bar';
+        bar.setAttribute('role', 'dialog');
+        bar.setAttribute('aria-modal', 'false');
+        bar.setAttribute('aria-label', CONFIG.texts.ariaLabel);
+        bar.setAttribute('aria-describedby', 'consentdock-msg');
 
-        var msg = document.createElement('div');
+        var msg = document.createElement('p');
         msg.className = 'cd-msg';
+        msg.id = 'consentdock-msg';
         msg.textContent = CONFIG.texts.message;
 
         var actions = document.createElement('div');
@@ -335,6 +441,7 @@
         btnAccept.type = 'button';
         btnAccept.className = 'cd-btn cd-primary';
         btnAccept.textContent = CONFIG.texts.accept;
+        btnAcceptEl = btnAccept;
 
         var btnReject = document.createElement('button');
         btnReject.type = 'button';
@@ -348,8 +455,10 @@
             btnDetails.className = 'cd-btn cd-link';
             btnDetails.textContent = CONFIG.texts.details;
             btnDetails.href = CONFIG.detailsUrl;
-            btnDetails.target = '_blank';
-            btnDetails.rel = 'noopener noreferrer';
+            if (CONFIG.detailsNewTab) {
+                btnDetails.target = '_blank';
+                btnDetails.rel = 'noopener noreferrer';
+            }
             actions.appendChild(btnDetails);
         }
 
@@ -360,23 +469,18 @@
         wrap.appendChild(bar);
         rootEl.appendChild(wrap);
 
-        applyTheme(bar);
+        applyTheme(rootEl);
 
         (document.body || document.documentElement).appendChild(rootEl);
 
-        btnAccept.addEventListener('click', function () {
-            setConsent('granted');
-        });
-
-        btnReject.addEventListener('click', function () {
-            setConsent('denied');
-        });
+        btnAccept.addEventListener('click', function () { setConsent(STATUS_GRANTED); });
+        btnReject.addEventListener('click', function () { setConsent(STATUS_DENIED); });
 
         // theme sync (auto)
         if (CONFIG.theme === 'auto' && window.matchMedia) {
             try {
                 var mql = window.matchMedia('(prefers-color-scheme: dark)');
-                var handler = function () { applyTheme(bar); };
+                var handler = function () { applyTheme(rootEl); };
                 if (mql.addEventListener) mql.addEventListener('change', handler);
                 else if (mql.addListener) mql.addListener(handler);
             } catch (e) {}
@@ -385,55 +489,92 @@
         return rootEl;
     }
 
-    function showUI() {
+    function showUI(focus) {
+        if (!document.body) {
+            onReady(function () { showUI(focus); });
+            return;
+        }
         var el = buildUI();
         el.style.display = '';
+        if (focus && btnAcceptEl) {
+            returnFocusEl = document.activeElement;
+            try { btnAcceptEl.focus(); } catch (e) {}
+        }
     }
 
     function hideUI() {
-        var el = document.getElementById(ROOT_ID);
-        if (el) el.style.display = 'none';
+        var el = rootEl || document.getElementById(ROOT_ID);
+        if (!el) return;
+        var hadFocus = el.contains(document.activeElement);
+        el.style.display = 'none';
+        if (hadFocus && returnFocusEl && returnFocusEl.focus) {
+            try { returnFocusEl.focus(); } catch (e) {}
+        }
+        returnFocusEl = null;
     }
 
     // ============================================================
-    // Public API / Control
+    // Control
     // ============================================================
     function setConsent(status) {
+        if (!isValidStatus(status)) return;
+        currentStatus = status;
         storageSet(status);
         hideUI();
-        applyConsent(status);
+        pushUpdate(status);
+        setHtmlClass(status);
+        activateGated();
+        notifyChange(status);
     }
 
-    function init() {
-        // Public API
-        window.ConsentDock = window.ConsentDock || {};
-        window.ConsentDock.open = function () { showUI(); };
-        window.ConsentDock.reset = function () { storageClear(); showUI(); ensureDefaultDeniedOnce(); };
-        window.ConsentDock.getState = function () {
-            var s = storageGet();
-            return s ? s.status : 'unknown';
-        };
+    function reset() {
+        var wasKnown = currentStatus !== STATUS_UNKNOWN;
+        storageClear();
+        currentStatus = STATUS_UNKNOWN;
+        // revoke: tags must stop using granted consent immediately
+        if (wasKnown) pushUpdate(STATUS_DENIED);
+        setHtmlClass(STATUS_UNKNOWN);
+        showUI(true);
+        if (wasKnown) notifyChange(STATUS_UNKNOWN);
+    }
 
-        // Expose low-level hooks (optional)
-        window.ConsentDock._gtag = gtag;
-
-        var saved = storageGet();
-
-        if (saved && (saved.status === 'granted' || saved.status === 'denied')) {
-            hideUI();
-            applyConsent(saved.status);
-            return;
+    function onReady(fn) {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', fn);
+        } else {
+            fn();
         }
-
-        // unknown: default denied early, then show
-        ensureDefaultDeniedOnce();
-        showUI();
     }
 
-    // DOM ready
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
-        init();
-    }
+    // ============================================================
+    // Public API (defined synchronously so it is usable right away)
+    // ============================================================
+    var api = isObject(window.ConsentDock) ? window.ConsentDock : {};
+    api._loaded = true;
+    api.version = VERSION;
+    api.open = function () { showUI(true); };
+    api.reset = reset;
+    api.accept = function () { setConsent(STATUS_GRANTED); };
+    api.reject = function () { setConsent(STATUS_DENIED); };
+    api.getState = function () { return currentStatus; };
+    api._gtag = gtag; // low-level hook (optional)
+    window.ConsentDock = api;
+
+    // ============================================================
+    // Boot
+    // ============================================================
+    // 1) Consent signals immediately (do not wait for DOM) so tags see them as early as possible
+    var saved = storageGet();
+    if (saved) currentStatus = saved.status;
+
+    pushDefaultOnce();
+    if (saved) pushUpdate(saved.status);
+    setHtmlClass(currentStatus);
+
+    // 2) UI / gated content after DOM is ready
+    onReady(function () {
+        if (currentStatus === STATUS_UNKNOWN) showUI(false);
+        else activateGated();
+        dispatch('consentdock:ready', currentStatus);
+    });
 })(window, document);
