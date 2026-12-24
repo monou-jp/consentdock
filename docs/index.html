@@ -140,10 +140,9 @@
     });
   </script>
 
-  <!-- ConsentDock (adjust path)
-       Local: ../consentdock.js / GitHub Pages (/docs only is published): fallback to jsDelivr -->
-  <script src="../consentdock.js"
-          onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/monou-jp/consentdock@main/consentdock.js';document.head.appendChild(s);"></script>
+  <!-- ConsentDock: on GitHub Pages, ./consentdock.js is deployed by .github/workflows/pages.yml.
+       When docs/ is opened locally, it falls back to ../consentdock.js -->
+  <script src="./consentdock.js" onerror="var s=document.createElement('script');s.src='../consentdock.js';document.head.appendChild(s);"></script>
 
   <!-- OPTIONAL: GA4 (demo) -->
   <!--

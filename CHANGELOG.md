@@ -5,6 +5,9 @@ ConsentDock の主な変更履歴です。
 
 ## [Unreleased]
 
+### Changed
+- デモサイトを GitHub Actions（`.github/workflows/pages.yml`）で公開するようにした。`docs/` と `consentdock.js` をまとめて配信するため、デモは `./consentdock.js` を読み込む（`docs/` の外を参照して 404 になる問題と、jsDelivr のキャッシュで反映が遅れる問題を解消）
+
 ## [0.2.0] - 2026-12-23
 
 ### Added
